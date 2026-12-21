@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { Shield, Lock, User, ArrowLeft, LogIn, Truck, Users } from "lucide-react";
-import { useMutation } from "convex/react";
+import { useAction } from "convex/react";
 import { api } from "../../convex/_generated/api";
 import { useNavigate } from "react-router-dom";
 import type { AdminUser } from "../types";
@@ -15,7 +15,8 @@ export default function LoginPage({ onLogin }: LoginPageProps) {
     const [password, setPassword] = useState("");
     const [error, setError] = useState("");
     const [isVisible, setIsVisible] = useState(false);
-    const login = useMutation(api.auth.login);
+    const [isSubmitting, setIsSubmitting] = useState(false);
+    const login = useAction(api.auth.login);
     const navigate = useNavigate();
 
     useEffect(() => {
@@ -25,6 +26,8 @@ export default function LoginPage({ onLogin }: LoginPageProps) {
 
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
+        if (isSubmitting) return;
+        setIsSubmitting(true);
         setError("");
         try {
             const user = await login({ adminId: id, password });
@@ -37,6 +40,8 @@ export default function LoginPage({ onLogin }: LoginPageProps) {
             }
         } catch {
             setError("Login failed. Please try again.");
+        } finally {
+            setIsSubmitting(false);
         }
     };
 
@@ -133,9 +138,10 @@ export default function LoginPage({ onLogin }: LoginPageProps) {
 
                         <button
                             type="submit"
+                            disabled={isSubmitting}
                             className="w-full bg-[#0e2a63] hover:bg-[#0a1f4d] text-white py-5 rounded-2xl font-black uppercase tracking-widest text-xs flex items-center justify-center gap-3 transition-all shadow-xl shadow-blue-900/20 active:scale-[0.98]"
                         >
-                            Authorize Entry
+                            {isSubmitting ? "Signing in…" : "Authorize Entry"}
                             <LogIn size={18} />
                         </button>
                     </form>

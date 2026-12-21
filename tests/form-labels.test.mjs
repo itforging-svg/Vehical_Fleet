@@ -56,11 +56,11 @@ test("login page does not claim unimplemented access monitoring", () => {
   assert.doesNotMatch(loginPage, /access attempts are digitally logged and monitored/i);
 });
 
-test("deployment documentation matches the Wrangler Worker configuration", () => {
+test("deployment documentation and script target the production Pages project", () => {
   const readme = readFileSync(new URL("../README.md", import.meta.url), "utf8");
   const packageJson = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8"));
-  assert.match(readme, /Cloudflare Workers/);
+  assert.match(readme, /Cloudflare Pages project `vehical-fleet`/);
+  assert.match(readme, /Pages production branch `main`/);
   assert.match(readme, /npm run deploy/);
-  assert.doesNotMatch(readme, /wrangler pages deploy/);
-  assert.match(packageJson.scripts.deploy, /wrangler deploy/);
+  assert.match(packageJson.scripts.deploy, /wrangler pages deploy dist --project-name vehical-fleet --branch main\b/);
 });

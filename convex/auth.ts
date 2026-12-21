@@ -1,21 +1,48 @@
-import { internalMutation, mutation } from "./_generated/server";
+import { action, internalMutation, internalQuery, mutation } from "./_generated/server";
+import { internal } from "./_generated/api";
+import type { Doc } from "./_generated/dataModel";
 import { adminMutation, adminQuery } from "./functions";
 import { v } from "convex/values";
 import bcrypt from "bcryptjs";
 
-export const login = mutation({
+type LoginResult = Pick<Doc<"admins">, "adminId" | "name" | "plant"> & {
+    sessionToken: string;
+    expiresAt: number;
+};
+
+// bcrypt can exceed the one-second mutation budget for existing password hashes.
+export const login = action({
     args: {
         adminId: v.string(),
         password: v.string(),
     },
-    handler: async (ctx, args) => {
+    handler: async (ctx, { adminId, password }): Promise<LoginResult | null> => {
+        const credentials = await ctx.runQuery(internal.auth.getCredentials, { adminId });
+        if (!credentials || !bcrypt.compareSync(password, credentials.passwordHash)) {
+            return null;
+        }
+        return ctx.runMutation(internal.auth.createSession, { adminId, ...credentials });
+    },
+});
+
+export const getCredentials = internalQuery({
+    args: { adminId: v.string() },
+    handler: async (ctx, { adminId }) => {
         const admin = await ctx.db
             .query("admins")
-            .withIndex("by_adminId", (q) => q.eq("adminId", args.adminId))
+            .withIndex("by_adminId", (q) => q.eq("adminId", adminId))
             .unique();
+        return admin ? { id: admin._id, passwordHash: admin.password } : null;
+    },
+});
 
-        if (!admin || !bcrypt.compareSync(args.password, admin.password)) {
-            throw new Error("Invalid Admin ID or Password");
+export const createSession = internalMutation({
+    args: { id: v.id("admins"), adminId: v.string(), passwordHash: v.string() },
+    handler: async (ctx, { id, adminId, passwordHash }) => {
+        // Reject a stale verification if the account changed during bcrypt.
+        const admin = await ctx.db.get(id);
+        if (!admin || admin.adminId !== adminId || admin.password !== passwordHash) {
+            return null;
         }
 
         const sessionToken = crypto.randomUUID();
